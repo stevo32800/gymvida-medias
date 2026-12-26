@@ -12,7 +12,7 @@ window.programmer = async (ep, l, n, titre, date, h, m, valider = true) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call($('episode_title'), titre);
   $('episode_title').dispatchEvent(new Event('input', { bubbles: true })); $('episode_title').dispatchEvent(new Event('change', { bubbles: true }));
   mets('thumbnailInput', [v]); await w(1500); mets('episodeImageInput', im);
-  const B = [...document.querySelectorAll('main button')], cal = date && await prog();
+  const cal = date && await prog(), B = [...document.querySelectorAll('main button')];
   async function prog() { $('publish_scheduled').click(); await w(800); const c = [...document.querySelectorAll('input')].find(x => x._flatpickr); c._flatpickr.setDate(date, true); await w(400); return c; }
   const ih = B.findIndex(b => /heures/.test(b.innerText)), mi = B.findIndex(b => /minutes/.test(b.innerText));
   if (date) { B[ih].click(); await w(300); B[ih + 1 + h].click(); await w(300); B[mi].click(); await w(300); B[mi + 1 + m / 10].click(); await w(400); }
