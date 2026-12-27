@@ -27,3 +27,26 @@ window.programmer = async (ep, l, n, titre, date, h, m, valider = true) => {
   await w(5000);
   return JSON.stringify([ok, e]);
 };
+// Page « Modifier l'épisode » : remplacer('ep04b', 'fr', 10, 'Titre', '2027-01-21') change titre, miniature et images, garde la date, vérifie, puis enregistre.
+window.remplacer = async (ep, l, n, titre, date, valider = true) => {
+  const R = 'https://raw.githubusercontent.com/stevo32800/gymvida-medias/main/webtoon/' + ep + '/', $ = i => document.getElementById(i);
+  const w = t => new Promise(r => setTimeout(r, t)), p2 = x => String(x).padStart(2, '0'), main = () => document.querySelector('main');
+  const f = async (u, nom) => { const r = await fetch(u); if (!r.ok) throw u + ' ' + r.status; return new File([await r.blob()], nom, { type: 'image/jpeg' }); };
+  const mets = (id, fs) => { const d = new DataTransfer(); fs.forEach(x => d.items.add(x)); $(id).files = d.files; $(id).dispatchEvent(new Event('change', { bubbles: true })); };
+  const v = await f(R + 'vignette.jpg', 'vignette.jpg');
+  const im = await Promise.all([...Array(n)].map((_, i) => f(R + l + '/' + p2(i + 1) + '.jpg', p2(i + 1) + '.jpg')));
+  const B = t => [...document.querySelectorAll('button')].find(b => b.offsetParent && b.innerText.trim() == t), noms = () => (main().innerText.match(/\d+\. \S+\.jpg/g) || []);
+  if (noms().length) { if (!B('Oui')) { B('Tout supprimer').click(); await w(1200); } B('Oui').click(); await w(1500); }
+  if (noms().length) return 'images pas vidées';
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call($('episode_title'), titre);
+  $('episode_title').dispatchEvent(new Event('input', { bubbles: true })); $('episode_title').dispatchEvent(new Event('change', { bubbles: true }));
+  mets('thumbnailInput', [v]); await w(1500); mets('episodeImageInput', im);
+  const voulu = [...Array(n)].map((_, i) => (i + 1) + '. ' + p2(i + 1) + '.jpg').join(',');
+  const pretes = () => [...document.querySelectorAll('main img')].filter(i => i.naturalWidth == 800).length;
+  for (let i = 0; i < 25 && !(noms().join(',') == voulu && pretes() == n); i++) await w(1000);
+  const d = [...document.querySelectorAll('input')].find(x => x._flatpickr);
+  const e = { titre: $('episode_title').value, date: d && d.value, programme: $('publish_scheduled').checked, images: pretes(), ordre: noms().join(',') == voulu };
+  const ok = e.titre == titre && e.date == date && e.programme && e.images == n && e.ordre;
+  if (ok && valider) B('Enregistrer les modifications').click();
+  await w(3000); window.__fini = JSON.stringify([ok, e, location.href]); return window.__fini;
+};
