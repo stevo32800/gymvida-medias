@@ -1,0 +1,68 @@
+name: Publier
+# Fait tourner ici, dans un dépôt public (calcul gratuit), les tâches du dépôt privé gymvida-instagram.
+# CE DÉPÔT EST PUBLIC, ses journaux aussi :
+# - jamais de déclencheur pull_request, pull_request_target, issues ou issue_comment ;
+# - toute sortie des scripts va dans un fichier du dépôt privé (journaux/), jamais à l'écran ni en artefact ;
+# - aucune saisie de texte libre au lancement.
+# Sans la clé DEPOT_PRIVE, il ne fait rien.
+on:
+  schedule:
+    - cron: "23 7 * * *"        # YouTube, une fois par jour
+    - cron: "52 11,17,19 * * *" # premiers commentaires
+  workflow_dispatch:
+    inputs:
+      tache:
+        type: choice
+        options: [essai, youtube, commentaires]
+        default: essai
+permissions: {}
+concurrency: publier
+jobs:
+  publier:
+    if: github.ref == 'refs/heads/main' && github.repository == 'stevo32800/gymvida-medias'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: La clé du dépôt privé est-elle là ?
+        id: cle
+        env:
+          CLE: ${{ secrets.DEPOT_PRIVE }}
+        run: if [ -n "$CLE" ]; then echo "la=oui" >> "$GITHUB_OUTPUT"; else echo "Pas encore de clé, rien à faire."; fi
+      - uses: actions/checkout@v4
+        if: steps.cle.outputs.la == 'oui'
+        with:
+          repository: stevo32800/gymvida-instagram
+          ref: main
+          token: ${{ secrets.DEPOT_PRIVE }}
+      - name: Travailler sans rien afficher
+        if: steps.cle.outputs.la == 'oui'
+        env:
+          TACHE: ${{ inputs.tache || (github.event.schedule == '23 7 * * *' && 'youtube' || 'commentaires') }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YOUTUBE_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YOUTUBE_SECRET }}
+          YT_REFRESH_FR: ${{ secrets.YT_REFRESH_FR }}
+          YT_REFRESH_ES: ${{ secrets.YT_REFRESH_ES }}
+          YT_REFRESH_EN: ${{ secrets.YT_REFRESH_EN }}
+        run: |
+          mkdir -p journaux; J=journaux/$TACHE.txt; code=0
+          {
+            date -u
+            case "$TACHE" in
+              essai) python3 -u youtube/envoyer.py && python3 -u youtube/envoyer.py --etat ;;
+              youtube)
+                if grep -q '"coupe"' youtube/textes.json; then
+                  command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+                  python3 -c "import PIL" || pip install -q --break-system-packages pillow
+                fi
+                python3 -u youtube/envoyer.py --envoyer ;;
+              commentaires) python3 -u moteur/commentaires.py --envoyer ;;
+            esac
+          } > "$J" 2>&1 || code=$?
+          git config user.name "GYMVIDA publication"; git config user.email "actions@github.com"
+          git add journaux youtube/programme.json
+          [ -f moteur/commentaires-faits.json ] && git add moteur/commentaires-faits.json
+          {
+            git diff --cached --quiet || { git commit -m "Passage $TACHE depuis le dépôt public" && git pull --rebase && git push; }
+          } > /dev/null 2>&1 || { echo "Enregistrement impossible."; code=1; }
+          if [ "$code" = 0 ]; then echo "Terminé."; else echo "Un problème : détail dans le dépôt privé, journaux/."; exit 1; fi
